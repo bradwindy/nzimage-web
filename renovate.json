@@ -3,10 +3,10 @@
   "extends": ["config:best-practices", ":semanticCommits"],
   "labels": ["dependencies"],
   "timezone": "Pacific/Auckland",
-  "schedule": ["before 9am on monday"],
+  "schedule": ["every weekend"],
+  "prHourlyLimit": 0,
   "osvVulnerabilityAlerts": true,
-  "rebaseWhen": "behind-base-branch",
-  "platformAutomerge": false,
+  "rebaseWhen": "conflicted",
   "prConcurrentLimit": 10,
   "abandonmentThreshold": null,
   "lockFileMaintenance": {
@@ -29,6 +29,14 @@
       "description": "Auto-open PRs for major updates; review manually",
       "matchUpdateTypes": ["major"],
       "automerge": false
+    },
+    {
+      "description": "Auto-merge pin and digest updates once CI passes. A digest update is a tag moving to a new commit, so it waits 7 days like minor/patch, which gives time for a hijacked tag to be noticed. Renovate finds no release date for some digests. Those are not held (timestamp-optional), so a digest PR is never stuck unopened.",
+      "matchUpdateTypes": ["pin", "pinDigest", "digest"],
+      "automerge": true,
+      "automergeType": "pr",
+      "minimumReleaseAge": "7 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "0.x updates can break on any bump, so they stay manual.",
