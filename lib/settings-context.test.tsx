@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
 import { SettingsProvider, useSettings } from "./settings-context";
 import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, type Settings } from "./settings";

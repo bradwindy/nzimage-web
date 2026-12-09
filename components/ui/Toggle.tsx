@@ -1,5 +1,3 @@
-"use client";
-
 import styles from "./Toggle.module.css";
 
 interface ToggleProps {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { SettingsRoot, type SettingsRootHandle } from "./SettingsRoot";

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, within, waitFor } from "@testing-library/react";
+import { screen, within, waitFor } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
 import { SettingsModal } from "./SettingsModal";
 import { renderWithSettings } from "@/lib/test-utils";
@@ -49,6 +49,17 @@ describe("SettingsModal", () => {
       expect(persisted.showInfoPanel).toBe(true);
       expect(persisted.infoDensity).toBe("more");
     });
+  });
+
+  it("filters the collection list as each letter is typed in the search box", async () => {
+    const user = userEvent.setup();
+    renderWithSettings(<SettingsModal isOpen onClose={() => {}} />);
+    await screen.findByRole("switch", { name: `Hide ${collections[0]}` });
+
+    await user.type(screen.getByRole("textbox", { name: "Search collections" }), "Nat");
+
+    expect(screen.queryByRole("switch", { name: `Hide ${collections[0]}` })).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: `Hide ${collections[1]}` })).toBeInTheDocument();
   });
 
   it("toggles a collection into hiddenCollections", async () => {

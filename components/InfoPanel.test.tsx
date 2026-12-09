@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
 import { InfoPanel } from "./InfoPanel";
 import { renderWithSettings } from "@/lib/test-utils";

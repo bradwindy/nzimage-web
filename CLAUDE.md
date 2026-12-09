@@ -2,32 +2,39 @@
 
 ## What this is
 
-A single-page, full-screen slideshow of random New Zealand heritage images. Next.js 16
-(App Router), React 19, TypeScript, built as a static export and hosted on a Cloudflare
+A single-page, full-screen slideshow of random New Zealand heritage images. Vite 8, Preact 11
+(components use the React API through `preact/compat`, aliased in `vite.config.ts` and
+`tsconfig.json`), TypeScript, built as static files and hosted on a Cloudflare
 Worker with Static Assets (`nzimages.windybank.net`, and the old `nzimages.iolab.nz` until that
-domain lapses on 2027-01-22: remove its route from `wrangler.jsonc` before then). One user-facing page (`app/page.tsx`)
-backed by a client-side settings layer (`lib/settings*`, `components/`) and two API routes
-(`/api/image`, `/api/collections`) served by a small Worker. There is no database and no auth.
+domain lapses on 2027-01-22: remove its route from `wrangler.jsonc` before then). One user-facing page (`app/page.tsx`, mounted by
+`app/main.tsx` from `index.html`) backed by a client-side settings layer (`lib/settings*`,
+`components/`) and three API routes (`/api/images`, `/api/image`, `/api/collections`) served by a
+small Worker. There is no database and no auth.
 
 ## Commands
 
 ```bash
-npm run dev              # Next dev server at http://localhost:3000, UI only (no /api/*)
-npm run build            # static export to out/
+npm run dev              # Vite dev server at http://localhost:5173, UI only (no /api/*)
+npm run build            # vite build to out/ (index.html, 404.html, assets/)
 npm run preview          # build, then wrangler dev at http://localhost:8787 (Worker + assets)
 npm run deploy           # build, then wrangler deploy
-npm run lint             # eslint (flat config, eslint.config.mjs)
+npm run lint             # eslint (flat config, eslint.config.mjs: typescript-eslint + react-hooks)
+npm run typecheck        # tsc --noEmit for the app
 npm run typecheck:worker # wrangler types, then tsc -p worker
 npm test                 # run the Vitest suite once
 npm run test:watch       # Vitest in watch mode
 ```
 
-Tests use Vitest (config in `vitest.config.mts`, setup in `vitest.setup.ts`). Pure logic in
-`lib/` is unit-tested (`lib/*.test.ts`). Client components are tested with React Testing
-Library + jsdom (`components/*.test.tsx`, `app/page.test.tsx`). The Worker is tested in the
+Tests use Vitest (the `test` block in `vite.config.ts`, setup in `vitest.setup.ts`, `vmThreads`
+pool so jsdom is set up once per worker). Components are tested with `@testing-library/preact`,
+loaded through Vite (`server.deps.inline`) so it shares the app's single Preact copy. Preact runs
+effect cleanups after paint, so wrap an `unmount()` whose cleanup a test depends on in `act()`. Pure logic in
+`lib/` is unit-tested (`lib/*.test.ts`), with fast-check property tests for the data boundary in
+`lib/*.property.test.ts`. Components are tested with Testing Library + jsdom (`components/*.test.tsx`, `app/page.test.tsx`). The Worker is tested in the
 node environment with a stubbed `API` binding (`worker/index.test.ts`). CI
-(`.github/workflows/test.yml`) runs lint, the Worker type-check, test, build, and
-`wrangler deploy --dry-run`.
+(`.github/workflows/test.yml`) runs lint, type-checks, tests and build + `wrangler deploy --dry-run`
+as parallel jobs sharing a `node_modules` cache keyed on the lockfile. The final `test` job is the
+required check: it runs `if: always()` and fails unless every other job succeeded.
 
 `/api/*` only works under `npm run preview`, and only once the `API` binding can reach
 `nzimages-api`: run `npx wrangler dev` in that repo too (the dev registry connects them), or
@@ -37,24 +44,30 @@ temporarily set `"remote": true` on the binding to use the deployed Worker. Unti
 ## Architecture
 
 ```
-Browser --GET /api/*--> nzimages-web Worker --env.API.image() / collections()--> nzimages-api Worker
+Browser --GET /api/*--> nzimages-web Worker --env.API.images() / image() / collections()--> nzimages-api Worker
 Browser --GET /*------> Static Assets (out/)
 ```
 
 - `wrangler.jsonc` - `run_worker_first: ["/api/*"]` means only `/api/*` runs the Worker.
   Everything else is served straight from `out/`, with `not_found_handling: "404-page"` serving
-  Next's `404.html` for unknown paths without running the Worker.
+  `404.html` (a second Vite entry) for unknown paths without running the Worker.
 - `worker/index.ts` - the Worker. Calls the `nzimages-api` Worker's `ImageApi` entrypoint over
   an RPC service binding (`env.API`), so no secret or URL lives in this site. It returns the
-  upstream JSON unchanged (snake_case). `image()` returning `null` maps to 502
-  `Upstream error`, and an RPC exception maps to 502 `Upstream unreachable`. `/api/image` responses
-  are `cache-control: no-store`, and `/api/collections` is `max-age=3600`. Other `/api/*` paths fall
+  upstream JSON unchanged (snake_case). `/api/images` (`n` 1 to 10, `max`, repeated
+  `exclude`) calls `images()`, and an empty array maps to 502 `Upstream error`. `/api/image` calls
+  `image()`, and `null` maps to 502 `Upstream error`. An RPC exception maps to 502 `Upstream
+  unreachable`. Both are `cache-control: no-store`, and `/api/collections` is `max-age=3600`. Other `/api/*` paths fall
   through to `env.ASSETS` (the 404 page).
-- `app/page.tsx` - `"use client"` component. A producer loop keeps a queue of up to 5 fetched
-  and decoded (`img.decode()`) images, and a consumer loop shows the next one every
+- `app/page.tsx` - a producer loop keeps a queue of up to 5 fetched and decoded (`img.decode()`)
+  images. It asks `/api/images` for every free slot in one call, with `max` set to the screen's
+  longest side in device pixels (`screenMaxDim`), and decodes them in parallel, each joining the
+  queue as soon as it decodes. A consumer loop shows the next one every
   `settings.intervalMs`. A failed fetch retries with exponential backoff (1s doubling to 60s,
   back to 1s once an image is queued) to protect the request budget. An image that fails to
-  decode is skipped at once, but from the third failure in a row those back off too. Both loops wait on a `becameVisible` gate while `document.visibilityState` is
+  decode is skipped at once, but once three in a row have failed (in the order they settle, even
+  late) the next request backs off too, and a working image in between does not reset it. The
+  producer waits at most 20 s on a batch: a slower image keeps its slot and joins when it decodes.
+  `preloadImage` gives up after 4 minutes, and cleanup clears every loading image's `src`. Both loops wait on a `becameVisible` gate while `document.visibilityState` is
   `hidden`, so hidden tabs make no requests. Cleanup uses an `AbortController` plus a
   `cancelled` flag and opens every gate so the loops exit on unmount.
 - `lib/nz-image.ts` - the data boundary. The upstream returns **snake_case** JSON
@@ -71,24 +84,23 @@ deployed before this Worker, since the service binding points at it.
 
 - **Workers Free plan budget.** 100,000 Worker requests a day, shared by the whole account,
   and 10 ms CPU per request. Static asset requests are free. Every `/api/*` call counts, so
-  keep client polling lean (one `/api/image` call per image shown, nothing while hidden) and
+  keep client polling lean (about one `/api/images` call per image shown, nothing while hidden) and
   keep the Worker a thin pass-through.
-- **Static export only.** `next.config.js` sets `output: "export"`. No Route Handlers,
-  middleware, rewrites, headers, server actions or other Next server features. Server logic
-  goes in `worker/index.ts`. Static asset headers go in `public/_headers`: security headers
+- **Static files only.** `vite build` writes plain files to `out/`. There is no server
+  rendering. Server logic goes in `worker/index.ts`. Static asset headers go in `public/_headers`: security headers
   (CSP, `frame-ancestors 'none'`, nosniff, HSTS) on every page, and `immutable` caching on
-  `/_next/static/*`. The CSP allows `'unsafe-inline'` scripts because the export inlines its
-  bootstrap and the no-flash script in `app/layout.tsx`. A new external origin (a script, font
+  `/assets/*` (Vite's hashed output). The CSP allows `'unsafe-inline'` scripts because
+  `index.html` inlines the no-flash script (`lib/no-flash.ts`, injected by a plugin in
+  `vite.config.ts`). Fonts are self-hosted from `/assets/`, so `font-src 'self'` covers them. A new external origin (a script, font
   or `fetch` target) needs adding to the CSP, and images may come from any http(s) host.
 - **Worker types are generated.** `worker/` has its own `tsconfig.json` using
   `worker/worker-configuration.d.ts` from `wrangler types` (gitignored, regenerated by
-  `npm run typecheck:worker`). The root `tsconfig.json` excludes `worker/`, so `next build`
+  `npm run typecheck:worker`). The root `tsconfig.json` excludes `worker/`, so `npm run typecheck`
   doesn't type-check it. The `API` binding's RPC methods are typed by hand (`ImageApi`), since
   `wrangler types` only sees it as a plain `Service`. Re-run the script after changing
   `wrangler.jsonc`.
-- **Images are unoptimized on purpose.** `next.config.js` sets `images.unoptimized: true`
-  and `<Image>` uses the `unoptimized` prop, because the sources are arbitrary external
-  upstream thumbnail URLs and a static export has no image optimizer.
+- **Images are plain `<img>` elements.** The sources are arbitrary external upstream URLs. The
+  API Worker picks a size from the `max` hint where the source supports resizing.
 - Path alias `@/*` maps to the repo root (e.g. `@/lib/nz-image`).
-- `reactStrictMode` is on, so the `useEffect` loop runs twice in dev - the AbortController
-  cleanup must keep working for that to be safe.
+- Preact has no StrictMode double-run, but the `useEffect` loop restarts whenever hidden
+  collections change, so the AbortController cleanup must keep working for that to be safe.

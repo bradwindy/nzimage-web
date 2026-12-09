@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import styles from "./InfoPanel.module.css";
 import { useSettings } from "@/lib/settings-context";

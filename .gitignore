@@ -8,8 +8,7 @@
 # testing
 /coverage
 
-# next.js
-/.next/
+# build output
 /out/
 
 # production
@@ -37,7 +36,6 @@ worker/worker-configuration.d.ts
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 .claude/settings.local.json
 .env*
