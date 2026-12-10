@@ -56,17 +56,43 @@ export function parseNZImage(data: unknown): NZImage | null {
 export interface FetchNZImageOptions {
   signal?: AbortSignal;
   exclude?: string[];
+  /** Longest screen side in device pixels, so the API can ask hosts for a fitting size. */
+  maxDim?: number;
 }
 
-export async function fetchNZImage(opts: FetchNZImageOptions = {}): Promise<NZImage | null> {
-  const params = new URLSearchParams();
-  for (const name of opts.exclude ?? []) params.append("exclude", name);
-  const query = params.toString();
-  const url = query ? `/api/image?${query}` : "/api/image";
+export interface FetchNZImagesOptions extends FetchNZImageOptions {
+  /** How many images to ask for, 1 to 10. */
+  n: number;
+}
 
-  const res = await fetch(url, { signal: opts.signal, cache: "no-store" });
-  if (!res.ok) return null;
-  return parseNZImage(await res.json());
+/** The screen's longest side in device pixels, or undefined where it can't be read. */
+export function screenMaxDim(): number | undefined {
+  if (typeof window === "undefined" || !window.screen) return undefined;
+  const longest = Math.max(window.screen.width, window.screen.height) * (window.devicePixelRatio || 1);
+  return Number.isFinite(longest) && longest > 0 ? Math.round(longest) : undefined;
+}
+
+function query(opts: FetchNZImageOptions, extra: Record<string, string> = {}): string {
+  const params = new URLSearchParams(extra);
+  if (opts.maxDim !== undefined) params.set("max", String(opts.maxDim));
+  for (const name of opts.exclude ?? []) params.append("exclude", name);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+/**
+ * Up to `n` images in one request (one Worker request however many it returns). Malformed
+ * records are dropped, so this can return fewer than asked, or none.
+ */
+export async function fetchNZImages(opts: FetchNZImagesOptions): Promise<NZImage[]> {
+  const res = await fetch(`/api/images${query(opts, { n: String(opts.n) })}`, {
+    signal: opts.signal,
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const data: unknown = await res.json();
+  if (!Array.isArray(data)) return [];
+  return data.map(parseNZImage).filter((image): image is NZImage => image !== null);
 }
 
 export async function fetchCollections(signal?: AbortSignal): Promise<string[]> {

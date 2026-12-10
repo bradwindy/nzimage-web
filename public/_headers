@@ -6,5 +6,5 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000
 
-/_next/static/*
+/assets/*
   Cache-Control: public, max-age=31536000, immutable

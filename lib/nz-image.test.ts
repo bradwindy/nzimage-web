@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { parseNZImage, fetchNZImage, fetchCollections } from "./nz-image";
+import { parseNZImage, fetchNZImages, fetchCollections } from "./nz-image";
 
 const validRaw = {
   id: 1,
@@ -128,82 +128,47 @@ describe("parseNZImage", () => {
   });
 });
 
-describe("fetchNZImage", () => {
+describe("fetchNZImages", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
-  it("requests /api/image with no query string when exclude is absent", async () => {
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchMock.mockResolvedValue({ ok: true, json: async () => validRaw });
+  const fetchMock = () => fetch as unknown as ReturnType<typeof vi.fn>;
 
-    await fetchNZImage();
-
-    expect(fetchMock).toHaveBeenCalledWith("/api/image", {
-      signal: undefined,
-      cache: "no-store",
-    });
-  });
-
-  it("sends one exclude param per collection, so a comma in a name survives", async () => {
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchMock.mockResolvedValue({ ok: true, json: async () => validRaw });
-
-    await fetchNZImage({ exclude: ["a", "Te Toi Uku, Crown Lynn"] });
-
-    expect(fetchMock).toHaveBeenCalledWith("/api/image?exclude=a&exclude=Te+Toi+Uku%2C+Crown+Lynn", {
-      signal: undefined,
-      cache: "no-store",
-    });
-  });
-
-  it("does not add an exclude param for an empty exclude array", async () => {
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchMock.mockResolvedValue({ ok: true, json: async () => validRaw });
-
-    await fetchNZImage({ exclude: [] });
-
-    expect(fetchMock).toHaveBeenCalledWith("/api/image", {
-      signal: undefined,
-      cache: "no-store",
-    });
-  });
-
-  it("passes the abort signal through to fetch", async () => {
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchMock.mockResolvedValue({ ok: true, json: async () => validRaw });
+  it("requests /api/images with n, max and one exclude param per collection", async () => {
+    fetchMock().mockResolvedValue({ ok: true, json: async () => [validRaw] });
     const controller = new AbortController();
 
-    await fetchNZImage({ signal: controller.signal });
+    await fetchNZImages({ n: 5, maxDim: 2560, exclude: ["a", "Te Toi Uku, Crown Lynn"], signal: controller.signal });
 
-    expect(fetchMock).toHaveBeenCalledWith("/api/image", {
-      signal: controller.signal,
-      cache: "no-store",
-    });
+    expect(fetchMock()).toHaveBeenCalledWith(
+      "/api/images?n=5&max=2560&exclude=a&exclude=Te+Toi+Uku%2C+Crown+Lynn",
+      { signal: controller.signal, cache: "no-store" },
+    );
   });
 
-  it("returns null when the response is not ok", async () => {
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchMock.mockResolvedValue({ ok: false, json: async () => validRaw });
+  it("leaves out max and exclude when they are absent or empty", async () => {
+    fetchMock().mockResolvedValue({ ok: true, json: async () => [validRaw] });
 
-    expect(await fetchNZImage()).toBeNull();
+    await fetchNZImages({ n: 1, exclude: [] });
+
+    expect(fetchMock()).toHaveBeenCalledWith("/api/images?n=1", { signal: undefined, cache: "no-store" });
   });
 
-  it("returns the parsed image when the response is ok", async () => {
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchMock.mockResolvedValue({ ok: true, json: async () => validRaw });
+  it("returns the parsed images and drops malformed ones", async () => {
+    fetchMock().mockResolvedValue({ ok: true, json: async () => [validRaw, { bad: "data" }, { ...validRaw, id: 2 }] });
 
-    const result = await fetchNZImage();
+    const result = await fetchNZImages({ n: 3 });
 
-    expect(result?.id).toBe(1);
-    expect(result?.title).toBe("A photo");
+    expect(result.map((image) => image.id)).toEqual([1, 2]);
   });
 
-  it("returns null when the response body fails to parse", async () => {
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ bad: "data" }) });
+  it("returns [] when the response is not ok or not an array", async () => {
+    fetchMock().mockResolvedValueOnce({ ok: false, json: async () => [validRaw] });
+    expect(await fetchNZImages({ n: 1 })).toEqual([]);
 
-    expect(await fetchNZImage()).toBeNull();
+    fetchMock().mockResolvedValueOnce({ ok: true, json: async () => validRaw });
+    expect(await fetchNZImages({ n: 1 })).toEqual([]);
   });
 });
 

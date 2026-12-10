@@ -1,5 +1,3 @@
-"use client";
-
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from "react";
 import { SettingsButton } from "./SettingsButton";
 import { SettingsModal } from "./SettingsModal";

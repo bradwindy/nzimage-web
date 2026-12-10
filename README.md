@@ -1,31 +1,38 @@
 # nzimage-web
 
-A full-screen slideshow of random New Zealand heritage images, built with Next.js
-(App Router) and hosted on a Cloudflare Worker with Static Assets at
+A full-screen slideshow of random New Zealand heritage images, built with Vite and
+Preact (through `preact/compat`, so components are written against the React API) and hosted on a Cloudflare Worker with Static Assets at
 [nzimages.windybank.net](https://nzimages.windybank.net).
 
 ## Architecture
 
-The site is a Next.js static export. `npm run build` writes it to `out/`, and Cloudflare
+The site is a static Vite build. `npm run build` writes it to `out/` (`index.html`, `404.html` and
+hashed files under `assets/`), and Cloudflare
 serves those files as static assets without running any code. Only `/api/*` runs the
 Worker (`worker/index.ts`), which calls the `nzimages-api` Worker over an RPC service
 binding. The browser never talks to the image API directly, and the site holds no secret.
 
 ```
-Browser --GET /api/*--> nzimages-web Worker --env.API.image() / collections()--> nzimages-api Worker
+Browser --GET /api/*--> nzimages-web Worker --env.API.images() / image() / collections()--> nzimages-api Worker
 Browser --GET /*------> Static Assets (out/)
 ```
 
-- `GET /api/image?exclude=a&exclude=b` (one param per hidden collection, since names can contain
-  commas) calls `env.API.image({ exclude: ["a", "b"] })` and returns
-  the image JSON with `cache-control: no-store`. It returns 502 `Upstream error` when
-  `image()` returns `null`, and 502 `Upstream unreachable` when the call throws.
+- `GET /api/images?n=5&max=2560&exclude=a&exclude=b` calls
+  `env.API.images({ n: 5, maxDim: 2560, exclude: ["a", "b"] })` and returns a JSON array of up to
+  `n` (1 to 10) images with `cache-control: no-store`. `max` is the screen's longest side in
+  device pixels, which the API uses to pick an image size. One `exclude` param per hidden
+  collection, since names can contain commas. An empty array becomes 502 `Upstream error`, and a
+  thrown call 502 `Upstream unreachable`. This is what the slideshow uses.
+- `GET /api/image` takes the same `exclude` and `max` params and returns one image. It returns 502
+  `Upstream error` when `image()` returns `null`, and 502 `Upstream unreachable` when the call throws.
 - `GET /api/collections` returns `env.API.collections()` with `cache-control: max-age=3600`,
   or 502 `Upstream unreachable`.
 
-`app/page.tsx` is a client component that polls `/api/image` in a loop, preloads each
-image (`img.decode()`) before swapping it in, and shows a new one at the interval set in
-settings (30 seconds by default). Polling pauses while the tab is hidden.
+`app/main.tsx` mounts the app. `app/page.tsx` keeps a queue of up to 5 decoded images: it asks
+`/api/images` for every free slot in one call, decodes those images in parallel (`img.decode()`),
+and shows a new one at the interval set in settings (30 seconds by default). Polling pauses while
+the tab is hidden. Fonts are self-hosted (`@fontsource-variable`), and a browser only downloads
+the one the chosen font setting uses.
 
 `wrangler.jsonc` holds the Worker config: the `out/` assets with a 404 page,
 `run_worker_first: ["/api/*"]`, the `API` service binding, and the `nzimages.windybank.net`
@@ -35,9 +42,10 @@ custom domain (plus the old `nzimages.iolab.nz` until that domain lapses, see De
 
 The Cloudflare account is on the Workers Free plan: 100,000 Worker requests a day, shared
 by every Worker on the account, and 10 ms CPU per request. Static asset requests are free
-and never run the Worker, so only `/api/*` calls count. A visible tab makes one
-`/api/image` call per image shown, so a tab left open all day at the 30 second default
-makes about 2,900. A hidden tab makes none. While `nzimages-api` is failing, a tab backs
+and never run the Worker, so only `/api/*` calls count. A visible tab makes about one
+`/api/images` call per image shown (one call can fill several queue slots, and images that fail
+to decode cost extra calls), so a tab left open all day at the 30 second default makes about
+2,900. A hidden tab makes none. While `nzimages-api` is failing, a tab backs
 off its retries from 1 second, doubling up to 60 seconds, so a down API costs about 60
 requests an hour per tab.
 
@@ -48,7 +56,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` serves the UI at [http://localhost:3000](http://localhost:3000), but it has no
+`npm run dev` serves the UI at [http://localhost:5173](http://localhost:5173), but it has no
 `/api/*` routes, so images won't load. To run the full site:
 
 ```bash
@@ -83,11 +91,12 @@ Remove that route before then.
 
 ## Scripts
 
-- `npm run dev` - Next.js dev server, UI only
+- `npm run dev` - Vite dev server, UI only
 - `npm run build` - static export to `out/`
 - `npm run preview` - build, then serve the Worker and assets locally with `wrangler dev`
 - `npm run deploy` - build, then `wrangler deploy`
 - `npm run lint` - ESLint
+- `npm run typecheck` - type-check the app (`tsc --noEmit`)
 - `npm run typecheck:worker` - generate Worker runtime types with `wrangler types`, then
   type-check `worker/`
 - `npm test` - run the Vitest suite once (use `npm run test:watch` for watch mode)

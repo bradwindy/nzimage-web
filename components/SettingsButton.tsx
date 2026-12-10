@@ -1,5 +1,3 @@
-"use client";
-
 import styles from "./SettingsButton.module.css";
 
 export function SettingsButton({ visible, onClick }: { visible: boolean; onClick: () => void }) {

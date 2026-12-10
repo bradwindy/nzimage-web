@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Modal } from "./Modal";
 import { Dropdown, type DropdownOption } from "./ui/Dropdown";
@@ -337,7 +335,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
             className={styles.search}
             placeholder="Search collections…"
             value={collectionSearch}
-            onChange={(e) => setCollectionSearch(e.target.value)}
+            onInput={(e) => setCollectionSearch(e.currentTarget.value)}
             aria-label="Search collections"
           />
           <div className={styles.collectionList}>

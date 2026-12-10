@@ -1,9 +1,6 @@
-"use client";
-
-import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./page.module.css";
-import { fetchNZImage, type NZImage } from "@/lib/nz-image";
+import { fetchNZImages, screenMaxDim, type NZImage } from "@/lib/nz-image";
 import { useSettings } from "@/lib/settings-context";
 import { InfoPanel } from "@/components/InfoPanel";
 import { SettingsRoot, type SettingsRootHandle } from "@/components/SettingsRoot";
@@ -14,6 +11,8 @@ const RETRY_DELAY_MS = 1000; // first retry after a failure, doubling per consec
 const MAX_RETRY_DELAY_MS = 60_000;
 const DECODE_FAILURES_BEFORE_BACKOFF = 3; // a few broken thumbnails in a row are normal
 const QUEUE_SIZE = 5; // images buffered ahead of the one on screen
+const BATCH_WAIT_MS = 20_000; // longest the producer waits on one batch's slowest image
+const PRELOAD_TIMEOUT_MS = 240_000; // an image still loading after this is dropped (the converter takes up to 180 s)
 const SLEEP_POLL_MS = 500; // granularity for picking up a shortened interval mid-wait
 
 type QueueEntry = { image: NZImage; element: HTMLImageElement };
@@ -49,10 +48,49 @@ async function sleepInterval(signal: AbortSignal, getMs: () => number): Promise<
   }
 }
 
-function preloadImage(url: string): Promise<HTMLImageElement> {
+// Downloads and decodes `url`. Gives up after PRELOAD_TIMEOUT_MS, or when `signal` aborts, and
+// then clears `src` so the browser drops the download.
+function preloadImage(url: string, signal: AbortSignal): Promise<HTMLImageElement> {
   const img = new window.Image();
-  img.src = url;
-  return img.decode().then(() => img);
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timeoutId);
+      signal.removeEventListener("abort", stop);
+      img.src = "";
+      reject(new DOMException("Image load stopped", "AbortError"));
+    };
+    const timeoutId = setTimeout(stop, PRELOAD_TIMEOUT_MS);
+    if (signal.aborted) {
+      stop();
+      return;
+    }
+    signal.addEventListener("abort", stop, { once: true });
+    img.src = url;
+    img.decode().then(
+      () => {
+        clearTimeout(timeoutId);
+        signal.removeEventListener("abort", stop);
+        resolve(img);
+      },
+      (error) => {
+        clearTimeout(timeoutId);
+        signal.removeEventListener("abort", stop);
+        reject(error);
+      }
+    );
+  });
+}
+
+// Resolves when `promise` settles or after `ms`, whichever is first, and clears its timer.
+function settleWithin(promise: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timeoutId = setTimeout(resolve, ms);
+    const done = () => {
+      clearTimeout(timeoutId);
+      resolve();
+    };
+    promise.then(done, done);
+  });
 }
 
 // A one-shot gate that can be awaited and re-opened; condition-variable style.
@@ -105,44 +143,82 @@ export default function Home() {
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 
-    // Producer: keep the queue filled to QUEUE_SIZE with decoded images.
+    // Producer: keep the queue filled to QUEUE_SIZE with decoded images. `inFlight` counts images
+    // still decoding, which hold their queue slot until they settle.
+    let inFlight = 0;
     (async function produce() {
       let retryDelayMs = RETRY_DELAY_MS;
-      let decodeFailures = 0;
+      let decodeFailures = 0; // in a row, in the order decodes settle
+      let backOffPending = false; // set by a decode failure, even one that settles late
+      let decodedSinceCheck = false;
       const backOff = async () => {
         await sleep(retryDelayMs, signal).catch(() => {});
         retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
       };
       while (!cancelled) {
-        // Block while the queue is full; wake when the consumer frees a slot.
-        while (!cancelled && queue.length >= QUEUE_SIZE) await hasSpace.wait();
+        // Block while every slot is queued or decoding; wake when one frees up.
+        while (!cancelled && queue.length + inFlight >= QUEUE_SIZE) await hasSpace.wait();
         while (!cancelled && isHidden()) await becameVisible.wait();
         if (cancelled) return;
+        // Back off while images keep failing to decode (their hosts are down), even if a few in
+        // between work. Only a batch with no such run of failures resets the backoff.
+        if (backOffPending) {
+          backOffPending = false;
+          decodedSinceCheck = false;
+          await backOff();
+          if (cancelled) return;
+        } else if (decodedSinceCheck) {
+          decodedSinceCheck = false;
+          retryDelayMs = RETRY_DELAY_MS;
+        }
 
-        const image = await fetchNZImage({
-          signal,
-          exclude: settingsRef.current.hiddenCollections,
-        }).catch(() => null);
-        // Back off exponentially when the API fails, or when images keep failing to decode (their
-        // host is down), so neither can burn the shared daily Worker request budget. An odd broken
-        // thumbnail is skipped at once. Only a queued image resets the backoff.
-        if (image === null) {
+        // Ask for every free slot at once: one request fills the queue on a first visit, and the
+        // images then download in parallel instead of one after another.
+        const wanted = QUEUE_SIZE - queue.length - inFlight;
+        const images = (
+          await fetchNZImages({
+            signal,
+            n: wanted,
+            exclude: settingsRef.current.hiddenCollections,
+            // Read per request, so a move to a bigger or sharper screen gets bigger images.
+            maxDim: screenMaxDim(),
+          }).catch(() => [] as NZImage[])
+        ).slice(0, wanted);
+        if (cancelled) return;
+        // Back off exponentially when the API fails, or when images keep failing to decode (above),
+        // so neither can burn the shared daily Worker request budget. An odd broken image is
+        // skipped at once.
+        if (images.length === 0) {
           decodeFailures = 0;
           await backOff();
           continue;
         }
-        const element = await preloadImage(image.largeThumbnailUrl).catch(() => null);
-        if (element === null) {
-          decodeFailures += 1;
-          if (decodeFailures >= DECODE_FAILURES_BEFORE_BACKOFF) await backOff();
-          continue;
-        }
-        if (cancelled) return;
-
-        queue.push({ image, element });
-        hasItem.open();
-        retryDelayMs = RETRY_DELAY_MS;
-        decodeFailures = 0;
+        inFlight += images.length;
+        // Each image joins the queue as soon as it decodes, so a slow one doesn't hold up the rest.
+        const settled = images.map((image) =>
+          preloadImage(image.largeThumbnailUrl, signal)
+            .then(
+              (element) => {
+                if (cancelled) return;
+                queue.push({ image, element });
+                hasItem.open();
+                decodeFailures = 0;
+                decodedSinceCheck = true;
+              },
+              () => {
+                decodeFailures++;
+                if (decodeFailures >= DECODE_FAILURES_BEFORE_BACKOFF) backOffPending = true;
+              }
+            )
+            .finally(() => {
+              inFlight--;
+              hasSpace.open();
+            })
+        );
+        // Wait for the batch, but not for long on a straggler (a converter-routed master can take
+        // minutes): it keeps its slot and joins the queue when it decodes, while the loop refills
+        // the other slots.
+        await settleWithin(Promise.all(settled), BATCH_WAIT_MS);
       }
     })();
 
@@ -192,13 +268,7 @@ export default function Home() {
       <div className={styles.frame}>
         {displayed ? (
           <div className={styles.imageWrapper}>
-            <Image
-              className={styles.image}
-              src={displayed.largeThumbnailUrl}
-              alt={displayed.title}
-              fill
-              unoptimized
-            />
+            <img className={styles.image} src={displayed.largeThumbnailUrl} alt={displayed.title} />
             {settings.showInfoPanel && (
               <div className={styles.text}>
                 <InfoPanel image={displayed} />

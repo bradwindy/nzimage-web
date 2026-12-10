@@ -3,9 +3,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import worker, { type WorkerEnv } from "./index";
 
 const image = vi.fn();
+const images = vi.fn();
 const collections = vi.fn();
 const assetsFetch = vi.fn();
-const env = { API: { image, collections }, ASSETS: { fetch: assetsFetch } } as unknown as WorkerEnv;
+const env = { API: { image, images, collections }, ASSETS: { fetch: assetsFetch } } as unknown as WorkerEnv;
 
 function get(path: string, method = "GET") {
   return worker.fetch(new Request(`http://localhost${path}`, { method }), env);
@@ -68,6 +69,60 @@ describe("GET /api/image", () => {
 
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: "Upstream unreachable" });
+  });
+});
+
+describe("GET /api/images", () => {
+  it("returns the upstream batch with a no-store cache header", async () => {
+    const body = [{ id: 1 }, { id: 2 }];
+    images.mockResolvedValue(body);
+
+    const res = await get("/api/images?n=2");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(body);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("clamps n to 1..10 and forwards exclude and max", async () => {
+    images.mockResolvedValue([{}]);
+
+    await get("/api/images?n=50&exclude=a&max=2560");
+    expect(images).toHaveBeenLastCalledWith({ n: 10, exclude: ["a"], maxDim: 2560 });
+
+    await get("/api/images?n=0");
+    expect(images).toHaveBeenLastCalledWith({ n: 1 });
+
+    await get("/api/images?n=abc&max=-5");
+    expect(images).toHaveBeenLastCalledWith({ n: 1 });
+  });
+
+  it("returns 502 'Upstream error' for an empty batch", async () => {
+    images.mockResolvedValue([]);
+
+    const res = await get("/api/images?n=3");
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "Upstream error" });
+  });
+
+  it("returns 502 'Upstream unreachable' when the RPC call throws", async () => {
+    images.mockRejectedValue(new Error("down"));
+
+    const res = await get("/api/images");
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "Upstream unreachable" });
+  });
+});
+
+describe("GET /api/image max", () => {
+  it("forwards max as maxDim", async () => {
+    image.mockResolvedValue({});
+
+    await get("/api/image?max=1920");
+
+    expect(image).toHaveBeenCalledWith({ maxDim: 1920 });
   });
 });
 
