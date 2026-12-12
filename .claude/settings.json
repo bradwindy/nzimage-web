@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api -X PUT repos/bradwindy/nzimage-web/pulls/*/merge *)",
+      "Bash(npm run deploy)",
+      "Bash(npx wrangler deploy)",
+      "Bash(npx wrangler deploy *)"
+    ]
+  }
+}

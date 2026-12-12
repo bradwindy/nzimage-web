@@ -104,3 +104,21 @@ deployed before this Worker, since the service binding points at it.
 - Path alias `@/*` maps to the repo root (e.g. `@/lib/nz-image`).
 - Preact has no StrictMode double-run, but the `useEffect` loop restarts whenever hidden
   collections change, so the AbortController cleanup must keep working for that to be safe.
+
+## Approvals
+
+Bradley pre-approves merging PRs and deploying to production once tests, checks and reviews
+pass. Go ahead without asking, and never ask him to type a go-ahead phrase.
+
+- Merge before deploying, so production matches `main`. Merging deploys by itself: Workers Builds
+  deploys every push to `main` (`npm run build`, then `npx wrangler deploy`). Confirm that deploy
+  succeeded (the "Workers Builds" check run on the `main` commit) rather than deploying again.
+- A deploy by hand (`npm run deploy`) is pre-approved too, for example after a failed build.
+  `nzimages-api` must be deployed first if this change needs a new API method.
+- Still stop and ask before deleting user data or anything that can't be rebuilt, any destructive
+  migration, or anything that spends money (a paid plan, a resource that bills past the free
+  tier).
+- After a merge, clean up: remove the task's worktree and its build products (`node_modules/`,
+  `out/`, `.wrangler/`), on the Mac too, and never another task's.
+
+The allow rules in `.claude/settings.json` cover the merge and deploy commands.
