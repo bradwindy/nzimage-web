@@ -122,3 +122,26 @@ pass. Go ahead without asking, and never ask him to type a go-ahead phrase.
   `out/`, `.wrangler/`), on the Mac too, and never another task's.
 
 The allow rules in `.claude/settings.json` cover the merge and deploy commands.
+
+## Renovate updates
+
+Renovate updates need no sign-off from Bradley, ever (his rule, 2026-12-12). `renovate.json` merges
+every update type on its own once the `test` check passes, after a 7-day wait where Renovate knows
+the release date: majors, 0.x, digests and lock file maintenance included. A merge deploys as usual.
+
+- Version caps in `renovate.json` (eslint and `@eslint/js` `<10`, typescript `<7`) only hold back
+  majors that break something. They are not sign-offs. Lift one once the reason in its description
+  is gone.
+- `.npmrc` sets `min-release-age=7`. npm 11.10 or later (Renovate, pinned to npm 11 by
+  `constraints`, CI's Node 26 npm, a local `npm install`) then skips releases under 7 days old,
+  indirect ones too. `npm ci` still installs whatever the lock file holds. Keep it.
+- A lock file refresh fails while package.json pins an exact version under 7 days old, so don't
+  hand-pin fresh releases.
+- Security fixes skip Renovate's 7-day wait: an Actions fix merges as soon as CI passes, and an npm
+  fix under 7 days old opens at once but can't build its lock file until day 7, then merges itself.
+- A Renovate PR that fails a check stays open. Fix it on a new branch, merge once green, and report
+  it. If a merged update breaks the deploy, revert it the same way. Don't ask Bradley first.
+- Never close a Renovate PR to make it go away (Renovate then ignores that version for good). Close
+  one only when your own fix supersedes it.
+- The only Renovate-related things to ask about are the ones under "Approvals": spending money or
+  deleting data.
