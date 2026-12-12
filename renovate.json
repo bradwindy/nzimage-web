@@ -9,26 +9,35 @@
   "rebaseWhen": "conflicted",
   "prConcurrentLimit": 10,
   "abandonmentThreshold": null,
+  "constraints": {
+    "npm": "^11.10.0"
+  },
+  "minimumReleaseAgePackageManagerSync": true,
+  "automerge": true,
+  "automergeType": "pr",
   "lockFileMaintenance": {
-    "description": "With minimumReleaseAge set here, Renovate refreshes the lock with npm install --before=<7 days ago>, so it only moves to versions at least 7 days old. A lock refresh has no single release date, so timestamp-optional stops the stability check waiting forever. If --before fails (a locked package is newer than the cutoff), Renovate retries without it and notes that in the PR, so this stays manual-merge.",
+    "description": "Merges itself once checks pass, like every Renovate update (Bradley signs off none, 2026-12-12). .npmrc sets min-release-age=7, so npm itself skips releases under 7 days old, indirect ones included, when Renovate rebuilds the lock. minimumReleaseAgePackageManagerSync (top level) makes Renovate read that setting (an experimental Renovate option: if a release changes it, recheck this). A lock refresh has no single release date, so timestamp-optional stops the stability check waiting forever.",
     "enabled": true,
-    "automerge": false,
+    "automerge": true,
+    "automergeType": "pr",
     "minimumReleaseAge": "7 days",
     "minimumReleaseAgeBehaviour": "timestamp-optional",
     "schedule": ["before 6am on monday"]
   },
   "packageRules": [
     {
-      "description": "Auto-merge minor/patch PRs when CI passes (7-day wait, stricter than the 3-day default). Lock file maintenance has its own 7-day limit above and stays manual-merge (see its description).",
+      "description": "Auto-merge minor/patch PRs when CI passes (7-day wait, stricter than the 3-day default).",
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,
       "automergeType": "pr",
       "minimumReleaseAge": "7 days"
     },
     {
-      "description": "Auto-open PRs for major updates; review manually",
+      "description": "Majors merge themselves too once CI passes: Bradley signs off no Renovate update (2026-12-12). A major that fails a check stays open until someone fixes it (see Renovate updates in CLAUDE.md). The caps below still hold back the majors that break things CI can't see.",
       "matchUpdateTypes": ["major"],
-      "automerge": false
+      "automerge": true,
+      "automergeType": "pr",
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Auto-merge pin and digest updates once CI passes. A digest update is a tag moving to a new commit, so it waits 7 days like minor/patch, which gives time for a hijacked tag to be noticed. Renovate finds no release date for some digests. Those are not held (timestamp-optional), so a digest PR is never stuck unopened.",
@@ -39,11 +48,6 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "0.x updates can break on any bump, so they stay manual.",
-      "matchCurrentVersion": "/^v?[~^]?0\\./",
-      "automerge": false
-    },
-    {
       "groupName": "Preact",
       "matchPackageNames": ["preact", "@testing-library/preact"]
     },
@@ -52,8 +56,8 @@
       "matchPackageNames": ["vite", "vitest", "/^@vitest//"]
     },
     {
-      "description": "eslint-plugin-react is not yet compatible with ESLint 10 - see https://github.com/jsx-eslint/eslint-plugin-react/issues/4018. Remove this rule once eslint-plugin-react ships support.",
-      "matchPackageNames": ["eslint"],
+      "description": "eslint-plugin-react is not yet compatible with ESLint 10 (@eslint/js is ESLint's own config package, so it stays on the same major) - see https://github.com/jsx-eslint/eslint-plugin-react/issues/4018. Remove this rule once eslint-plugin-react ships support.",
+      "matchPackageNames": ["eslint", "@eslint/js"],
       "allowedVersions": "<10.0.0"
     },
     {
