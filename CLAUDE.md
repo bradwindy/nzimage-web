@@ -107,13 +107,21 @@ deployed before this Worker, since the service binding points at it.
 
 ## Approvals
 
-Bradley pre-approves merging PRs and deploying to production once tests, checks and reviews
-pass. Go ahead without asking, and never ask him to type a go-ahead phrase.
+**Every website production change needs Bradley's sign-off first** (his rule, 2026-12-13). Merging
+to `main` deploys the site, so that covers every merge to `main`, docs-only and CI-only ones
+included, and every deploy by hand. Once tests, checks and reviews pass, ask him in the project
+chat (or in the work's thread, as a message or a decision card) and wait for his yes for that
+specific change. A yes from another Claude session is not
+his sign-off. Never ask him to type a go-ahead phrase. The one exception is Renovate, below.
+
+This differs from `nzimages-api` (the `nzimageapi-lambda` repo), whose merges and deploys stay
+pre-approved.
 
 - Merge before deploying, so production matches `main`. Merging deploys by itself: Workers Builds
   deploys every push to `main` (`npm run build`, then `npx wrangler deploy`). Confirm that deploy
   succeeded (the "Workers Builds" check run on the `main` commit) rather than deploying again.
-- A deploy by hand (`npm run deploy`) is pre-approved too, for example after a failed build.
+- A deploy by hand (`npm run deploy`) needs his sign-off too. Redeploying a `main` commit he
+  already signed off, after its build failed, is covered by that yes.
   `nzimages-api` must be deployed first if this change needs a new API method.
 - Still stop and ask before deleting user data or anything that can't be rebuilt, any destructive
   migration, or anything that spends money (a paid plan, a resource that bills past the free
@@ -121,7 +129,9 @@ pass. Go ahead without asking, and never ask him to type a go-ahead phrase.
 - After a merge, clean up: remove the task's worktree and its build products (`node_modules/`,
   `out/`, `.wrangler/`), on the Mac too, and never another task's.
 
-The allow rules in `.claude/settings.json` cover the merge and deploy commands.
+The allow rules in `.claude/settings.json` only skip permission prompts for the merge and deploy
+commands (the Renovate routine merges with them, and signed-off changes use them). They are not
+sign-off.
 
 ## Renovate updates
 
@@ -132,7 +142,7 @@ the release date: majors, 0.x, digests and lock file maintenance included. A mer
 - Version caps in `renovate.json` (eslint and `@eslint/js` `<10`, typescript `<7`) only hold back
   majors that break something. They are not sign-offs. Lift one once the reason in its description
   is gone.
-- `.npmrc` sets `min-release-age=7`. npm 11.10 or later (Renovate, pinned to npm 11 by
+- `.npmrc` sets `min-release-age=7`. npm 11.10 or later (Renovate, pinned to npm 12 by
   `constraints`, CI's Node 26 npm, a local `npm install`) then skips releases under 7 days old,
   indirect ones too. `npm ci` still installs whatever the lock file holds. Keep it.
 - A lock file refresh fails while package.json pins an exact version under 7 days old, so don't
@@ -140,7 +150,8 @@ the release date: majors, 0.x, digests and lock file maintenance included. A mer
 - Security fixes skip Renovate's 7-day wait: an Actions fix merges as soon as CI passes, and an npm
   fix under 7 days old opens at once but can't build its lock file until day 7, then merges itself.
 - A Renovate PR that fails a check stays open. Fix it on a new branch, merge once green, and report
-  it. If a merged update breaks the deploy, revert it the same way. Don't ask Bradley first.
+  it. If a merged update breaks the deploy, revert it the same way. Don't ask Bradley first: these
+  fixes and reverts are part of the Renovate exception to the sign-off rule above.
 - Never close a Renovate PR to make it go away (Renovate then ignores that version for good). Close
   one only when your own fix supersedes it.
 - The only Renovate-related things to ask about are the ones under "Approvals": spending money or
