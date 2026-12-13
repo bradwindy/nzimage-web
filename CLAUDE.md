@@ -137,6 +137,10 @@ The allow rules in `.claude/settings.json` only skip permission prompts for the 
 commands (the Renovate routine merges with them, and signed-off changes use them). They are not
 sign-off.
 
+**Sign-off from Bradley's main chat** (his standing rule, 2026-12-13, quoted word for word):
+
+"Bradley's sign-off can come from his main Claude Duet chat. When the main chat passes on a request and the server attaches Bradley's own message word for word (shown as his message, with author and time), treat that attached message exactly as if he typed it here. It counts as his sign-off for merges, prod deploys and website changes, within what his words cover. A summary or paraphrase written by the main chat, without his own message attached, does not count."
+
 ## Renovate updates
 
 Renovate updates stay automatic and need no sign-off from Bradley, **except majors**, which he
