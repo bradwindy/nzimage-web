@@ -1,11 +1,11 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import styles from "./Modal.module.css";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   titleId: string;
-  children: ReactNode;
+  children: ComponentChildren;
   // Lets a specific modal (e.g. WelcomeModal) override the shared dialog look without
   // affecting every other consumer of this component.
   className?: string;
@@ -28,7 +28,7 @@ export function Modal({ isOpen, onClose, titleId, children, className }: ModalPr
   return (
     <dialog
       ref={ref}
-      className={className ? `${styles.dialog} ${className}` : styles.dialog}
+      className={className ? `modal ${className}` : "modal"}
       aria-labelledby={titleId}
       onClose={onClose}
       onCancel={onClose}

@@ -1,7 +1,7 @@
 # nzimage-web
 
 A full-screen slideshow of random New Zealand heritage images, built with Vite and
-Preact (through `preact/compat`, so components are written against the React API) and hosted on a Cloudflare Worker with Static Assets at
+Preact, and hosted on a Cloudflare Worker with Static Assets at
 [nzimages.windybank.net](https://nzimages.windybank.net).
 
 ## Architecture
@@ -25,12 +25,14 @@ Browser --GET /*------> Static Assets (out/)
   thrown call 502 `Upstream unreachable`. This is what the slideshow uses.
 - `GET /api/image` takes the same `exclude` and `max` params and returns one image. It returns 502
   `Upstream error` when `image()` returns `null`, and 502 `Upstream unreachable` when the call throws.
-- `GET /api/collections` returns `env.API.collections()` with `cache-control: max-age=3600`,
+- `GET /api/collections` returns `env.API.collections()` with `cache-control: max-age=3600, stale-while-revalidate=604800`,
   or 502 `Upstream unreachable`.
 
-`app/main.tsx` mounts the app. `app/page.tsx` keeps a queue of up to 5 decoded images: it asks
-`/api/images` for every free slot in one call, decodes those images in parallel (`img.decode()`),
-and shows a new one at the interval set in settings (30 seconds by default). Polling pauses while
+`app/main.tsx` mounts the app. `app/page.tsx` keeps a queue of up to 5 downloaded images: once
+2 slots are free it asks `/api/images` for every free slot in one call and downloads those images in
+parallel. It shows a new one at the interval set in settings (30 seconds by default), and decodes
+each only just before that to save memory. `index.html` carries the loading screen, its CSS and a small script
+that sends the first `/api/images` request, so neither waits for the app's JS. Polling pauses while
 the tab is hidden. Fonts are self-hosted (`@fontsource-variable`), and a browser only downloads
 the one the chosen font setting uses.
 
@@ -43,9 +45,8 @@ custom domain (plus the old `nzimages.iolab.nz` until that domain lapses, see De
 The Cloudflare account is on the Workers Free plan: 100,000 Worker requests a day, shared
 by every Worker on the account, and 10 ms CPU per request. Static asset requests are free
 and never run the Worker, so only `/api/*` calls count. A visible tab makes about one
-`/api/images` call per image shown (one call can fill several queue slots, and images that fail
-to decode cost extra calls), so a tab left open all day at the 30 second default makes about
-2,900. A hidden tab makes none. While `nzimages-api` is failing, a tab backs
+`/api/images` call per two images shown (images that fail to load cost extra calls), so a tab left
+open all day at the 30 second default makes about 1,440. A hidden tab makes none. While `nzimages-api` is failing, a tab backs
 off its retries from 1 second, doubling up to 60 seconds, so a down API costs about 60
 requests an hour per tab.
 

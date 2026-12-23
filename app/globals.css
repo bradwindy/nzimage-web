@@ -168,3 +168,111 @@ a {
   color: inherit;
   text-decoration: none;
 }
+
+/*
+ * The page frame and loading screen. Plain class names, not CSS modules, because index.html also
+ * uses them to show the loading screen before any JS runs.
+ */
+.slideshow {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0;
+  min-height: 100vh;
+  background-color: black;
+}
+
+.slideshow-frame {
+  position: relative;
+  flex: 1;
+  width: 100%;
+}
+
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.loading-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid var(--text-muted);
+  border-top-color: var(--accent);
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-spinner {
+    animation: spin 0.9s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.loading-text {
+  margin: 0;
+  font-family: var(--font-system);
+  font-size: 13px;
+  color: var(--text);
+  opacity: 0.75;
+}
+
+/*
+ * The look every dialog shares (components/Modal.tsx). Here so that it is always loaded: the settings
+ * and welcome dialogs load at the same moment, and a file they shared could reach one of them late.
+ */
+.modal {
+  /* The global `* { margin: 0 }` reset overrides the UA stylesheet's `margin: auto` that
+     normally centers a native <dialog>, so it must be restored explicitly here. */
+  margin: auto;
+  width: min(560px, 92vw);
+  max-height: 86vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--panel-bg);
+  color: var(--text);
+  /* Deliberately var(--font-system), not var(--font-active): the settings menu's own
+     typography should stay constant regardless of the font chosen for the slideshow. */
+  font-family: var(--font-system);
+}
+
+/* Scoped to [open]: an unconditional `display: flex` on `.modal` would override the UA
+   stylesheet's `dialog:not([open]) { display: none }` (author CSS always beats UA CSS at equal
+   importance, regardless of specificity), leaving the dialog visible before it's ever opened. */
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal::backdrop {
+  background: var(--overlay);
+}

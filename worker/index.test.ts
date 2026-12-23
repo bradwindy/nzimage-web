@@ -135,7 +135,7 @@ describe("GET /api/collections", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(body);
-    expect(res.headers.get("cache-control")).toBe("max-age=3600");
+    expect(res.headers.get("cache-control")).toBe("max-age=3600, stale-while-revalidate=604800");
   });
 
   it("returns 502 'Upstream unreachable' when the RPC call throws", async () => {

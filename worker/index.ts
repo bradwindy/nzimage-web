@@ -62,7 +62,7 @@ async function handleImage(api: ImageApi, url: URL): Promise<Response> {
 
 async function handleCollections(api: ImageApi): Promise<Response> {
   try {
-    return json(await api.collections(), 200, "max-age=3600");
+    return json(await api.collections(), 200, "max-age=3600, stale-while-revalidate=604800");
   } catch (error) {
     console.error("nzimages-api collections() failed", error);
     return json({ error: "Upstream unreachable" }, 502);

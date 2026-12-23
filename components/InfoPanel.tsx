@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState } from "preact/hooks";
 import styles from "./InfoPanel.module.css";
 import { useSettings } from "@/lib/settings-context";
 import type { NZImage } from "@/lib/nz-image";

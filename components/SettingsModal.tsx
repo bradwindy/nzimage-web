@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { Modal } from "./Modal";
 import { Dropdown, type DropdownOption } from "./ui/Dropdown";
 import { Toggle } from "./ui/Toggle";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import styles from "./SettingsModal.module.css";
 import { useSettings } from "@/lib/settings-context";
+import "@/lib/fonts"; // the font menu shows each font's name in that font
 import { fetchCollections } from "@/lib/nz-image";
 import {
   DESCRIPTION_LENGTH_OPTIONS,
@@ -63,7 +65,7 @@ function formatIntervalLabel(seconds: number): string {
 function AppearanceIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" />
       <path d="M8 1.5 A6.5 6.5 0 0 1 8 14.5 Z" fill="currentColor" />
     </svg>
   );
@@ -72,13 +74,13 @@ function AppearanceIcon() {
 function SlideshowIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" />
       <path
         d="M8 4.5V8l2.6 1.6"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
+        stroke-width="1.3"
+        stroke-linecap="round"
       />
     </svg>
   );
@@ -87,9 +89,9 @@ function SlideshowIcon() {
 function PhotoDetailsIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" />
       <circle cx="8" cy="5.1" r="0.9" fill="currentColor" />
-      <path d="M8 7.6V11.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M8 7.6V11.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
     </svg>
   );
 }
@@ -97,10 +99,10 @@ function PhotoDetailsIcon() {
 function CollectionsIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      <rect x="9" y="1.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      <rect x="1.5" y="9" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      <rect x="9" y="9" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3" />
+      <rect x="9" y="1.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3" />
+      <rect x="1.5" y="9" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3" />
+      <rect x="9" y="9" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3" />
     </svg>
   );
 }
@@ -111,10 +113,10 @@ function SettingsGroup({
   caption,
   children,
 }: {
-  icon: ReactNode;
+  icon: ComponentChildren;
   title: string;
-  caption?: ReactNode;
-  children: ReactNode;
+  caption?: ComponentChildren;
+  children: ComponentChildren;
 }) {
   return (
     <div className={styles.card}>

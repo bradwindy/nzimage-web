@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "preact/hooks";
 import { Modal } from "./Modal";
 import styles from "./WelcomeModal.module.css";
 import { hasSeenWelcome, markWelcomeSeen } from "@/lib/welcome";
@@ -7,8 +7,8 @@ export function WelcomeModal() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!hasSeenWelcome()) setOpen(true);
+    // This dialog loads after the page, so settings may be open by now. Then it waits for the next visit.
+    if (!hasSeenWelcome() && !document.querySelector("dialog[open]")) setOpen(true);
   }, []);
 
   function handleClose() {

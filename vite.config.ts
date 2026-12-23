@@ -1,37 +1,45 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vitest/config";
+import { firstImagesScript } from "./lib/first-images.ts";
 import { noFlashScript } from "./lib/no-flash.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 
-// The app's components import from "react"; Preact's compat layer stands in for React at ~4 KB.
-const preactCompat = {
-  "react-dom/test-utils": "preact/test-utils",
-  "react-dom/client": "preact/compat/client",
-  "react-dom": "preact/compat",
-  "react/jsx-runtime": "preact/jsx-runtime",
-  "react/jsx-dev-runtime": "preact/jsx-dev-runtime",
-  react: "preact/compat",
-};
-
-/** Inlines the no-flash theme script into index.html's <head> (see lib/no-flash.ts). */
-function noFlash(): Plugin {
+/** Inlines the scripts that must run before the app loads into index.html's <head>. */
+function headScripts(): Plugin {
+  const scripts = `<script>${noFlashScript}</script>\n    <script>${firstImagesScript}</script>`;
   return {
-    name: "no-flash",
-    transformIndexHtml: (html) => html.replace("<!--no-flash-->", `<script>${noFlashScript}</script>`),
+    name: "head-scripts",
+    transformIndexHtml: (html) => html.replace("<!--head-scripts-->", () => scripts),
+  };
+}
+
+/**
+ * Inlines index.html's stylesheet, so the loading screen paints as soon as the HTML arrives. The
+ * dialogs' and fonts' CSS stays in separate files that load with them.
+ */
+function inlineCss(): Plugin {
+  return {
+    name: "inline-css",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, { bundle }) {
+        return html.replace(/<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/g, (_, fileName: string) => {
+          const css = bundle?.[fileName];
+          if (css?.type !== "asset") throw new Error(`inline-css: ${fileName} is not in the bundle`);
+          delete bundle![fileName];
+          return `<style>${css.source.toString().trim()}</style>`;
+        });
+      },
+    },
   };
 }
 
 export default defineConfig({
-  plugins: [noFlash()],
+  plugins: [headScripts(), inlineCss()],
   resolve: {
-    alias: [
-      { find: /^@\/(.*)$/, replacement: `${root}$1` },
-      ...Object.entries(preactCompat).map(([find, replacement]) => ({
-        find: new RegExp(`^${find}$`),
-        replacement,
-      })),
-    ],
+    alias: [{ find: /^@\/(.*)$/, replacement: `${root}$1` }],
   },
   oxc: {
     jsx: { runtime: "automatic", importSource: "preact" },
@@ -42,6 +50,8 @@ export default defineConfig({
     // Never inline fonts as data: URIs: the CSP's font-src is 'self' only.
     assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
     emptyOutDir: true,
+    // Browsers without <link rel="modulepreload"> just load those files a little later.
+    modulePreload: { polyfill: false },
     rollupOptions: {
       input: { main: `${root}index.html`, notFound: `${root}404.html` },
     },

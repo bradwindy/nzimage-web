@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import styles from "./Dropdown.module.css";
 
 export interface DropdownOption {
@@ -16,7 +17,7 @@ interface DropdownProps {
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
-  triggerContent?: ReactNode;
+  triggerContent?: ComponentChildren;
 }
 
 /**
@@ -84,9 +85,9 @@ export function Dropdown({
             d="M2 3.5 5 6.5 8 3.5"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           />
         </svg>
       </button>

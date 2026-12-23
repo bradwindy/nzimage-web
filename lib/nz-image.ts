@@ -67,7 +67,7 @@ export interface FetchNZImagesOptions extends FetchNZImageOptions {
 
 /** The screen's longest side in device pixels, or undefined where it can't be read. */
 export function screenMaxDim(): number | undefined {
-  if (typeof window === "undefined" || !window.screen) return undefined;
+  if (!window.screen) return undefined;
   const longest = Math.max(window.screen.width, window.screen.height) * (window.devicePixelRatio || 1);
   return Number.isFinite(longest) && longest > 0 ? Math.round(longest) : undefined;
 }
@@ -85,10 +85,13 @@ function query(opts: FetchNZImageOptions, extra: Record<string, string> = {}): s
  * records are dropped, so this can return fewer than asked, or none.
  */
 export async function fetchNZImages(opts: FetchNZImagesOptions): Promise<NZImage[]> {
-  const res = await fetch(`/api/images${query(opts, { n: String(opts.n) })}`, {
-    signal: opts.signal,
-    cache: "no-store",
-  });
+  const url = `/api/images${query(opts, { n: String(opts.n) })}`;
+  // The inline script in index.html may have sent the first request already (lib/first-images.ts).
+  const first = window.__firstImages;
+  delete window.__firstImages;
+  const res = await (first?.url === url
+    ? first.response
+    : fetch(url, { signal: opts.signal, cache: "no-store" }));
   if (!res.ok) return [];
   const data: unknown = await res.json();
   if (!Array.isArray(data)) return [];
