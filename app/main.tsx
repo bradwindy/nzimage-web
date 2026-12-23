@@ -1,14 +1,13 @@
-import { render } from "preact";
-// Self-hosted variable fonts. Only @font-face rules: a browser downloads a font file only when
-// text is drawn in it, so a viewer on the system font downloads none of them.
-import "@fontsource-variable/source-serif-4";
-import "@fontsource-variable/jetbrains-mono";
-import "@fontsource-variable/fraunces";
+import { hydrate } from "preact";
 import "./globals.css";
 import Home from "./page";
 import { SettingsProvider } from "@/lib/settings-context";
 
-render(
+// The no-flash script has already put the saved font on <html>. The system font needs no files.
+if (document.documentElement.dataset.font !== "system") import("@/lib/fonts").catch(() => {});
+
+// Takes over the loading screen already in index.html, and adds the rest around it.
+hydrate(
   <SettingsProvider>
     <Home />
   </SettingsProvider>,

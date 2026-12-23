@@ -1,6 +1,6 @@
 /* Matches the frosted look of the slideshow's info panel (page.module.css `.text`): translucent
-   `--surface` behind a blur, no border. The doubled class boosts specificity above Modal.module.css's
-   base `.dialog` background/border rule so this override wins regardless of CSS import order,
+   `--surface` behind a blur, no border. The doubled class boosts specificity above the shared
+   `.modal` background/border rule so this override wins regardless of CSS import order,
    without touching that shared rule (which every other modal still uses as-is). */
 .dialog.dialog {
   background: var(--surface);

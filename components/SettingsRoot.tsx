@@ -1,8 +1,9 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from "react";
+import { createElement, type Ref } from "preact";
+import { useCallback, useEffect, useImperativeHandle, useState } from "preact/hooks";
 import { SettingsButton } from "./SettingsButton";
-import { SettingsModal } from "./SettingsModal";
 import styles from "./SettingsRoot.module.css";
 import { useSettings } from "@/lib/settings-context";
+import { useLazy } from "@/lib/use-lazy";
 
 export interface SettingsRootHandle {
   reveal: () => void;
@@ -10,9 +11,20 @@ export interface SettingsRootHandle {
 
 const REVEAL_DURATION_MS = 4000;
 
-export const SettingsRoot = forwardRef<SettingsRootHandle>(function SettingsRoot(_props, ref) {
+const loadSettingsModal = () => import("./SettingsModal").then((m) => m.SettingsModal);
+
+export function SettingsRoot({ ref }: { ref?: Ref<SettingsRootHandle> }) {
   const { settings } = useSettings();
   const [isOpen, setIsOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
+  // Loaded at start rather than on click, because a tab can stay open for days and a new
+  // deploy removes the old files. If a click's load fails anyway, reloading picks up the new files.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const settingsModal = useLazy(loadSettingsModal, isOpen || !loadFailed, () => {
+    setLoadFailed(true);
+    setIsOpen(false);
+    if (isOpen && navigator.onLine) window.location.reload();
+  });
   const [chromeVisible, setChromeVisible] = useState(!settings.hideChromeUntilInteract);
   // Bumped by reveal() to restart the hide countdown; belongs in this effect's deps rather than
   // being read inside a callback, which would risk seeing a stale `isOpen` the same tick `isOpen`
@@ -31,7 +43,7 @@ export const SettingsRoot = forwardRef<SettingsRootHandle>(function SettingsRoot
 
   const reveal = useCallback(() => setRevealToken((t) => t + 1), []);
 
-  useImperativeHandle(ref, () => ({ reveal }), [reveal]);
+  useImperativeHandle(ref ?? null, () => ({ reveal }), [reveal]);
 
   // Keyboard fallback for the right-click reveal gesture, which has no touch/keyboard equivalent.
   useEffect(() => {
@@ -41,12 +53,19 @@ export const SettingsRoot = forwardRef<SettingsRootHandle>(function SettingsRoot
     return () => window.removeEventListener("keydown", handler);
   }, [settings.hideChromeUntilInteract, reveal]);
 
+  function open() {
+    setHasOpened(true);
+    setIsOpen(true);
+  }
+
   const visible = chromeVisible || isOpen;
 
   return (
     <>
-      <SettingsButton visible={visible} onClick={() => setIsOpen(true)} />
-      <SettingsModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
+      <SettingsButton visible={visible} onClick={open} />
+      {settingsModal &&
+        hasOpened &&
+        createElement(settingsModal, { isOpen, onClose: () => setIsOpen(false) })}
       {!visible && (
         // Touch fallback for the right-click reveal gesture: a small always-tappable hotspot.
         <button
@@ -58,4 +77,4 @@ export const SettingsRoot = forwardRef<SettingsRootHandle>(function SettingsRoot
       )}
     </>
   );
-});
+}

@@ -3,8 +3,7 @@
 ## What this is
 
 A single-page, full-screen slideshow of random New Zealand heritage images. Vite 8, Preact 11
-(components use the React API through `preact/compat`, aliased in `vite.config.ts` and
-`tsconfig.json`), TypeScript, built as static files and hosted on a Cloudflare
+(imported directly as `preact` and `preact/hooks`, without `preact/compat`, to keep the JS small), TypeScript, built as static files and hosted on a Cloudflare
 Worker with Static Assets (`nzimages.windybank.net`, and the old `nzimages.iolab.nz` until that
 domain lapses on 2027-01-22: remove its route from `wrangler.jsonc` before then). One user-facing page (`app/page.tsx`, mounted by
 `app/main.tsx` from `index.html`) backed by a client-side settings layer (`lib/settings*`,
@@ -56,20 +55,33 @@ Browser --GET /*------> Static Assets (out/)
   upstream JSON unchanged (snake_case). `/api/images` (`n` 1 to 10, `max`, repeated
   `exclude`) calls `images()`, and an empty array maps to 502 `Upstream error`. `/api/image` calls
   `image()`, and `null` maps to 502 `Upstream error`. An RPC exception maps to 502 `Upstream
-  unreachable`. Both are `cache-control: no-store`, and `/api/collections` is `max-age=3600`. Other `/api/*` paths fall
+  unreachable`. Both are `cache-control: no-store`, and `/api/collections` is `max-age=3600, stale-while-revalidate=604800`. Other `/api/*` paths fall
   through to `env.ASSETS` (the 404 page).
-- `app/page.tsx` - a producer loop keeps a queue of up to 5 fetched and decoded (`img.decode()`)
-  images. It asks `/api/images` for every free slot in one call, with `max` set to the screen's
-  longest side in device pixels (`screenMaxDim`), and decodes them in parallel, each joining the
-  queue as soon as it decodes. A consumer loop shows the next one every
-  `settings.intervalMs`. A failed fetch retries with exponential backoff (1s doubling to 60s,
+- `app/page.tsx` - a producer loop keeps a queue of up to 5 downloaded images. Once 2 slots are
+  free (or 1, if at most one photo is ready) it asks `/api/images` for every free slot in one call, with `max` set to the screen's
+  longest side in device pixels (`screenMaxDim`), and downloads them in parallel, each joining the
+  queue as soon as it loads. A consumer loop shows the next one every `settings.intervalMs`, and
+  decodes it (`img.decode()`) only a second before its turn, because a decoded photo takes up to 180 MB. The
+  downloaded `<img>` element itself goes on the page, and `release` clears its `src` when the next
+  one replaces it, so its memory isn't held until a garbage collection. A failed fetch retries with exponential backoff (1s doubling to 60s,
   back to 1s once an image is queued) to protect the request budget. An image that fails to
-  decode is skipped at once, but once three in a row have failed (in the order they settle, even
-  late) the next request backs off too, and a working image in between does not reset it. The
-  producer waits at most 20 s on a batch: a slower image keeps its slot and joins when it decodes.
+  load is skipped at once, but once three in a row have failed (in the order they settle, even
+  late) the next request backs off too, and a working image in between does not reset it. Three
+  downloaded images in a row that can't be decoded back it off as well. The
+  producer waits at most 20 s on a batch: a slower image keeps its slot and joins when it loads.
   `preloadImage` gives up after 4 minutes, and cleanup clears every loading image's `src`. Both loops wait on a `becameVisible` gate while `document.visibilityState` is
   `hidden`, so hidden tabs make no requests. Cleanup uses an `AbortController` plus a
   `cancelled` flag and opens every gate so the loops exit on unmount.
+- `index.html` holds what must run or show before the app's JS: the no-flash script
+  (`lib/no-flash.ts`), a script that sends the first `/api/images` request (`lib/first-images.ts`,
+  whose response `fetchNZImages` uses if it is for the same URL), the loading screen's markup, and
+  the page's main stylesheet. `vite.config.ts` inlines the scripts and CSS. The loading screen's
+  markup must match the first render of `app/page.tsx`, because `app/main.tsx` hydrates it, and its
+  CSS uses plain class names in `app/globals.css`.
+- The settings dialog, welcome dialog and `@font-face` CSS (`lib/fonts.ts`) are separate files,
+  loaded with `useLazy` (`lib/use-lazy.ts`) or `import()`. The settings dialog loads right after
+  the app starts rather than on click, since a tab can stay open past a deploy that removes the
+  old files, and a click whose load fails reloads the page.
 - `lib/nz-image.ts` - the data boundary. The upstream returns **snake_case** JSON
   (`large_thumbnail_url`, `thumbnail_url`, `display_collection`), and `parseNZImage` validates
   it and maps to the **camelCase** `NZImage` interface, returning `null` on anything
@@ -84,14 +96,14 @@ deployed before this Worker, since the service binding points at it.
 
 - **Workers Free plan budget.** 100,000 Worker requests a day, shared by the whole account,
   and 10 ms CPU per request. Static asset requests are free. Every `/api/*` call counts, so
-  keep client polling lean (about one `/api/images` call per image shown, nothing while hidden) and
+  keep client polling lean (about one `/api/images` call per two images shown, nothing while hidden) and
   keep the Worker a thin pass-through.
 - **Static files only.** `vite build` writes plain files to `out/`. There is no server
   rendering. Server logic goes in `worker/index.ts`. Static asset headers go in `public/_headers`: security headers
   (CSP, `frame-ancestors 'none'`, nosniff, HSTS) on every page, and `immutable` caching on
   `/assets/*` (Vite's hashed output). The CSP allows `'unsafe-inline'` scripts because
-  `index.html` inlines the no-flash script (`lib/no-flash.ts`, injected by a plugin in
-  `vite.config.ts`). Fonts are self-hosted from `/assets/`, so `font-src 'self'` covers them. A new external origin (a script, font
+  `index.html` inlines two scripts, and `'unsafe-inline'` styles because it inlines its CSS (see
+  Architecture). Fonts are self-hosted from `/assets/`, so `font-src 'self'` covers them. A new external origin (a script, font
   or `fetch` target) needs adding to the CSP, and images may come from any http(s) host.
 - **Worker types are generated.** `worker/` has its own `tsconfig.json` using
   `worker/worker-configuration.d.ts` from `wrangler types` (gitignored, regenerated by

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, screen } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
-import { createRef } from "react";
+import { createRef } from "preact";
 import { SettingsRoot, type SettingsRootHandle } from "./SettingsRoot";
 import { renderWithSettings } from "@/lib/test-utils";
 
@@ -28,7 +28,7 @@ describe("SettingsRoot", () => {
 
     await user.click(screen.getByRole("button", { name: "Open settings" }));
 
-    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
   });
 
   it("hides the settings button after REVEAL_DURATION_MS when hideChromeUntilInteract is on", () => {

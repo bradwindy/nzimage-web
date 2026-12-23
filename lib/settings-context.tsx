@@ -1,12 +1,5 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, type ComponentChildren } from "preact";
+import { useCallback, useContext, useEffect, useMemo, useState } from "preact/hooks";
 import {
   DEFAULT_SETTINGS,
   SETTINGS_STORAGE_KEY,
@@ -23,7 +16,6 @@ interface SettingsContextValue {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 function readStoredSettings(): Settings {
-  if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
@@ -36,25 +28,13 @@ function readStoredSettings(): Settings {
 function resolveDarkMode(mode: Settings["mode"]): boolean {
   if (mode === "dark") return true;
   if (mode === "light") return false;
-  if (typeof window === "undefined") return true;
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-export function SettingsProvider({ children }: { children: ReactNode }) {
-  // Starts at DEFAULT_SETTINGS (matching what the server rendered, since localStorage doesn't
-  // exist during SSR) and only reads the real persisted value after mount. Reading localStorage
-  // synchronously in the initializer would make the client's first hydration render diverge from
-  // the server's, which React reports as a hydration mismatch on anything that renders
-  // differently per-setting (e.g. which Mode/Tint/Font button shows as active).
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-
-  useEffect(() => {
-    // One deliberate extra render on mount to sync from localStorage (unavailable during SSR) --
-    // the standard hydration-safe pattern for persisted client settings (same approach next-themes
-    // uses). The alternative (reading it in the initializer) is what caused the mismatch above.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSettings(readStoredSettings());
-  }, []);
+export function SettingsProvider({ children }: { children: ComponentChildren }) {
+  // Read before the first render, so the slideshow's first request already leaves out hidden
+  // collections instead of starting with the defaults and then starting again.
+  const [settings, setSettings] = useState<Settings>(readStoredSettings);
 
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {

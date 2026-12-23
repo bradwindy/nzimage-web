@@ -34,6 +34,8 @@ export default tseslint.config(
       "jsx-a11y/role-has-required-aria-props": "warn",
       "jsx-a11y/role-supports-aria-props": "warn",
       "react/prop-types": "off", // TypeScript checks props
+      // Preact sets SVG attributes under their real names. preact/compat translated React's.
+      "react/no-unknown-property": ["error", { ignore: ["stroke-width", "stroke-linecap", "stroke-linejoin"] }],
     },
   },
   {
