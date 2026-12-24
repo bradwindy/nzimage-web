@@ -1,3 +1,5 @@
+import { plainText } from "./plain-text";
+
 export interface NZImage {
   id: number;
   title: string;
@@ -24,7 +26,12 @@ function isHttpUrl(value: unknown): value is string {
 function parseOptionalStringArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   if (!value.every((v) => typeof v === "string")) return undefined;
-  return value;
+  return value.map(plainText).filter((v) => v !== "");
+}
+
+function parseOptionalText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return plainText(value) || undefined;
 }
 
 export function parseNZImage(data: unknown): NZImage | null {
@@ -40,10 +47,10 @@ export function parseNZImage(data: unknown): NZImage | null {
   }
   return {
     id: o.id,
-    title: o.title,
+    title: plainText(o.title) || "Untitled",
     thumbnailUrl: o.thumbnail_url,
     largeThumbnailUrl: o.large_thumbnail_url,
-    description: typeof o.description === "string" ? o.description : undefined,
+    description: parseOptionalText(o.description),
     displayCollection:
       typeof o.display_collection === "string" ? o.display_collection : undefined,
     landingUrl: isHttpUrl(o.landing_url) ? o.landing_url : undefined,

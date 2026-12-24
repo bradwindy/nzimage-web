@@ -86,8 +86,12 @@ Browser --GET /*------> Static Assets (out/)
   (`large_thumbnail_url`, `thumbnail_url`, `display_collection`), and `parseNZImage` validates
   it and maps to the **camelCase** `NZImage` interface, returning `null` on anything
   malformed. `large_thumbnail_url` must be absolute http(s), and a `landing_url` that isn't is dropped,
-  because the record data comes from third-party institutions. Keep validation here rather
-  than in the component or the Worker.
+  because the record data comes from third-party institutions. Some records hold HTML
+  (`<p>…&nbsp;</p>`), so title, description, creator, date and subject go through `plainText`
+  (`lib/plain-text.ts`), which strips known HTML tags (also ones escaped as `&lt;p&gt;`), decodes
+  entities and collapses whitespace. An empty description or list value is dropped, and an empty
+  title becomes "Untitled". `display_collection` is not cleaned, since it must match collection names.
+  Keep validation here rather than in the component or the Worker.
 
 `nzimages-api` is a separate Worker on the same Cloudflare account, in its own repo. It must be
 deployed before this Worker, since the service binding points at it.
