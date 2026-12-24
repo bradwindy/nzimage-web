@@ -28,6 +28,34 @@ describe("parseNZImage properties", () => {
       }),
     );
   });
+
+  it("leaves no HTML tag or nbsp entity in the text it shows", () => {
+    const markup = fc.constantFrom(
+      "<p>", "</p>", "<br/>", "<em>", "<span class='a'>", "</div>", "&nbsp;", "nbsp;", "&amp;", "&lt;p&gt;",
+      "&#8211;", "&rsquo;", "&", "<", ">", " ", "x", "<script>", "</style>", "<img src=x>", "<iframe>",
+      "&lt;script&gt;",
+    );
+    const plain = fc.string();
+    const text = fc.array(fc.oneof(markup, plain), { maxLength: 12 }).map((parts) => parts.join(""));
+    fc.assert(
+      fc.property(text, text, text, (title, description, creator) => {
+        const image = parseNZImage({
+          id: 1,
+          title,
+          description,
+          creator: [creator],
+          thumbnail_url: "https://example.com/t.jpg",
+          large_thumbnail_url: "https://example.com/a.jpg",
+        });
+        for (const shown of [image?.title, image?.description, ...(image?.creator ?? [])]) {
+          if (shown === undefined) continue;
+          expect(shown).not.toMatch(/<\/?(p|br|em|span|div|script|style|img|iframe)(\s[^<>]*)?\/?>/i);
+          expect(shown).not.toMatch(/nbsp;/i);
+          expect(shown).toBe(shown.trim());
+        }
+      }),
+    );
+  });
 });
 
 describe("fetchNZImages properties", () => {

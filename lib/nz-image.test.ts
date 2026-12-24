@@ -126,6 +126,32 @@ describe("parseNZImage", () => {
       expect(result?.creator).toBeUndefined();
     });
   });
+
+  it("shows record text as plain text, without HTML tags or entities", () => {
+    const image = parseNZImage({
+      ...validRaw,
+      title: "Slip in the Manawatū Gorge&nbsp;",
+      description: "<p>Swampwitch are Sarah Bingle and Jen Stein. &nbsp;&nbsp;</p>",
+      creator: ["Kirsty&nbsp;Porter", "<p>&nbsp;</p>"],
+      date: ["1930s&nbsp;"],
+      subject: ["Gorges &amp; slips"],
+    });
+    expect(image).toMatchObject({
+      title: "Slip in the Manawatū Gorge",
+      description: "Swampwitch are Sarah Bingle and Jen Stein.",
+      creator: ["Kirsty Porter"],
+      date: ["1930s"],
+      subject: ["Gorges & slips"],
+    });
+  });
+
+  it("drops a description with no text once its markup is removed", () => {
+    expect(parseNZImage({ ...validRaw, description: "<p>&nbsp;</p>" })?.description).toBeUndefined();
+  });
+
+  it("names a record whose title has no text Untitled", () => {
+    expect(parseNZImage({ ...validRaw, title: "<p>&nbsp;</p>" })?.title).toBe("Untitled");
+  });
 });
 
 describe("fetchNZImages", () => {
