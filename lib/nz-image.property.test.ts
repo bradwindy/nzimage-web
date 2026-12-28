@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { parseNZImage, fetchNZImages } from "./nz-image";
 
 // Upstream records come from third-party institutions, so the parser must hold for any input.
 describe("parseNZImage properties", () => {
-  it("never throws, and anything it accepts has an absolute http(s) image URL", () => {
-    fc.assert(
+  it("never throws, and anything it accepts has an absolute http(s) image URL", async () => {
+    await fc.assert(
       fc.property(fc.jsonValue(), (value) => {
         const image = parseNZImage(value);
         if (image !== null) expect(["http:", "https:"]).toContain(new URL(image.largeThumbnailUrl).protocol);
@@ -13,8 +13,8 @@ describe("parseNZImage properties", () => {
     );
   });
 
-  it("drops a landing URL that is not absolute http(s), whatever the record", () => {
-    fc.assert(
+  it("drops a landing URL that is not absolute http(s), whatever the record", async () => {
+    await fc.assert(
       fc.property(fc.string(), (landing) => {
         const image = parseNZImage({
           id: 1,
@@ -29,7 +29,7 @@ describe("parseNZImage properties", () => {
     );
   });
 
-  it("leaves no HTML tag or nbsp entity in the text it shows", () => {
+  it("leaves no HTML tag or nbsp entity in the text it shows", async () => {
     const markup = fc.constantFrom(
       "<p>", "</p>", "<br/>", "<em>", "<span class='a'>", "</div>", "&nbsp;", "nbsp;", "&amp;", "&lt;p&gt;",
       "&#8211;", "&rsquo;", "&", "<", ">", " ", "x", "<script>", "</style>", "<img src=x>", "<iframe>",
@@ -37,7 +37,7 @@ describe("parseNZImage properties", () => {
     );
     const plain = fc.string();
     const text = fc.array(fc.oneof(markup, plain), { maxLength: 12 }).map((parts) => parts.join(""));
-    fc.assert(
+    await fc.assert(
       fc.property(text, text, text, (title, description, creator) => {
         const image = parseNZImage({
           id: 1,
