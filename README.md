@@ -90,6 +90,9 @@ CNAME for `nzimages.iolab.nz` was deleted when the site moved to Workers. Until 
 on 2027-01-22 the site also answers on `nzimages.iolab.nz` (the second route in `wrangler.jsonc`).
 Remove that route before then.
 
+[`docs/maintenance-notes.md`](docs/maintenance-notes.md) covers checking deploys, past
+performance decisions and known gaps.
+
 ## Scripts
 
 - `npm run dev` - Vite dev server, UI only
