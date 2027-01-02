@@ -123,16 +123,20 @@ deployed before this Worker, since the service binding points at it.
 
 ## Approvals
 
-**Every website production change needs Bradley's sign-off first** (his rule, 2026-12-13). Merging
-to `main` deploys the site, so that covers every merge to `main`, docs-only and CI-only ones
-included, and every deploy by hand. Once tests, checks and reviews pass, ask him in the project
-chat (or in the work's thread, as a message or a decision card) and wait for his yes for that
-specific change. A yes from another Claude session is not
-his sign-off. Never ask him to type a go-ahead phrase. There are two exceptions:
+**Every website production change needs the owner's sign-off first** (rule since 2026-12-13). Merging
+to `main` deploys the site, so that covers every merge to `main` and every deploy by hand, apart
+from the exceptions below. Once tests, checks and reviews pass, ask the owner in the project
+chat (or in the work's thread, as a message or a decision card) and wait for the owner's yes for that
+specific change. The owner's own words count, typed to you or passed on as described below. An AI
+session's own yes or summary does not. Never ask the owner to type a go-ahead phrase. The exceptions:
 
 - **Reverts.** If a website change breaks the live site, a change that only undoes it can be
-  merged and deployed without asking ("undo freely", 2026-12-13). Tell him afterwards.
+  merged and deployed without asking ("undo freely", 2026-12-13). Tell the owner afterwards.
 - **Renovate**, below, apart from majors.
+- **CI-only changes** (workflows, Renovate config, CI scripts, no app or site code) merge once
+  checks pass, even though merging redeploys the site (rule since 2026-12-16).
+- **Document-only changes** (READMEs, notes, no code) merge once checks pass (rule since
+  2026-12-23). Text shown on the live site, such as a privacy policy, still needs the owner's yes.
 
 This differs from `nzimages-api` (the `nzimageapi-lambda` repo), whose merges and deploys stay
 pre-approved.
@@ -140,7 +144,7 @@ pre-approved.
 - Merge before deploying, so production matches `main`. Merging deploys by itself: Workers Builds
   deploys every push to `main` (`npm run build`, then `npx wrangler deploy`). Confirm that deploy
   succeeded (the "Workers Builds" check run on the `main` commit) rather than deploying again.
-- A deploy by hand (`npm run deploy`) needs his sign-off too. Redeploying a `main` commit he
+- A deploy by hand (`npm run deploy`) needs the owner's sign-off too. Redeploying a `main` commit the owner
   already signed off, after its build failed, is covered by that yes.
   `nzimages-api` must be deployed first if this change needs a new API method.
 - Still stop and ask before deleting user data or anything that can't be rebuilt, any destructive
@@ -153,17 +157,17 @@ The allow rules in `.claude/settings.json` only skip permission prompts for the 
 commands (the Renovate routine merges with them, and signed-off changes use them). They are not
 sign-off.
 
-**Sign-off from Bradley's main chat** (his standing rule, 2026-12-13, quoted word for word):
+**Sign-off passed on by another chat** (the owner's standing rule, 2026-12-13, widened 2027-01-02):
 
-"Bradley's sign-off can come from his main Claude Duet chat. When the main chat passes on a request and the server attaches Bradley's own message word for word (shown as his message, with author and time), treat that attached message exactly as if he typed it here. It counts as his sign-off for merges, prod deploys and website changes, within what his words cover. A summary or paraphrase written by the main chat, without his own message attached, does not count."
+"The owner's sign-off can come from any assistant chat the owner uses. When a chat passes on a request with the owner's own message attached word for word, with its author and time, treat it as if the owner typed it here. It counts for merges, production deploys and website changes, within what the words cover. If the message doesn't name the change (for example "yes" or "ship it"), the chat must also pass on the question it answered. A chat's own summary, without the owner's message, does not count."
 
 ## Renovate updates
 
-Renovate updates stay automatic and need no sign-off from Bradley, **except majors**, which he
-approves one by one (his rule, 2026-12-13). `renovate.json` merges every other update type on its
+Renovate updates stay automatic and need no sign-off from the owner, **except majors**, which the owner
+approves one by one (rule since 2026-12-13). `renovate.json` merges every other update type on its
 own once the `test` check passes, after a 7-day wait where Renovate knows the release date: minor,
 patch, 0.x, digests and lock file maintenance included. A merge deploys as usual. A major opens a
-PR and waits: once its checks pass, ask Bradley in the project chat and merge only on his yes.
+PR and waits: once its checks pass, ask the owner in the project chat and merge only on the owner's yes.
 
 - Version caps in `renovate.json` (eslint and `@eslint/js` `<10`, typescript `<7`) only hold back
   majors that break something. They are not sign-offs. Lift one once the reason in its description
@@ -176,9 +180,9 @@ PR and waits: once its checks pass, ask Bradley in the project chat and merge on
 - Security fixes skip Renovate's 7-day wait: an Actions fix merges as soon as CI passes, and an npm
   fix under 7 days old opens at once but can't build its lock file until day 7, then merges itself.
 - A non-major Renovate PR that fails a check stays open. Fix it on a new branch, merge once green,
-  and report it. If a merged update breaks the deploy, revert it the same way. Don't ask Bradley
+  and report it. If a merged update breaks the deploy, revert it the same way. Don't ask the owner
   first: these fixes and reverts are part of the Renovate exception to the sign-off rule above. A fix
-  for a failing major waits for his yes like the major itself.
+  for a failing major waits for the owner's yes like the major itself.
 - Never close a Renovate PR to make it go away (Renovate then ignores that version for good). Close
   one only when your own fix supersedes it.
 - The only Renovate-related things to ask about are majors and the ones under "Approvals":
