@@ -124,15 +124,19 @@ deployed before this Worker, since the service binding points at it.
 ## Approvals
 
 **Every website production change needs the owner's sign-off first** (rule since 2026-12-13). Merging
-to `main` deploys the site, so that covers every merge to `main`, docs-only and CI-only ones
-included, and every deploy by hand. Once tests, checks and reviews pass, ask the owner in the project
+to `main` deploys the site, so that covers every merge to `main` and every deploy by hand, apart
+from the exceptions below. Once tests, checks and reviews pass, ask the owner in the project
 chat (or in the work's thread, as a message or a decision card) and wait for the owner's yes for that
-specific change. A yes from another Claude session is not
-the owner's sign-off. Never ask the owner to type a go-ahead phrase. There are two exceptions:
+specific change. The owner's own words count, typed to you or passed on as described below. An AI
+session's own yes or summary does not. Never ask the owner to type a go-ahead phrase. The exceptions:
 
 - **Reverts.** If a website change breaks the live site, a change that only undoes it can be
   merged and deployed without asking ("undo freely", 2026-12-13). Tell the owner afterwards.
 - **Renovate**, below, apart from majors.
+- **CI-only changes** (workflows, Renovate config, CI scripts, no app or site code) merge once
+  checks pass, even though merging redeploys the site (rule since 2026-12-16).
+- **Document-only changes** (READMEs, notes, no code) merge once checks pass (rule since
+  2026-12-23). Text shown on the live site, such as a privacy policy, still needs the owner's yes.
 
 This differs from `nzimages-api` (the `nzimageapi-lambda` repo), whose merges and deploys stay
 pre-approved.
@@ -153,9 +157,9 @@ The allow rules in `.claude/settings.json` only skip permission prompts for the 
 commands (the Renovate routine merges with them, and signed-off changes use them). They are not
 sign-off.
 
-**Sign-off from Bradley's main chat** (his standing rule, 2026-12-13, quoted word for word):
+**Sign-off passed on by another chat** (the owner's standing rule, 2026-12-13, widened 2027-01-02):
 
-"Bradley's sign-off can come from his main Claude Duet chat. When the main chat passes on a request and the server attaches Bradley's own message word for word (shown as his message, with author and time), treat that attached message exactly as if he typed it here. It counts as his sign-off for merges, prod deploys and website changes, within what his words cover. A summary or paraphrase written by the main chat, without his own message attached, does not count."
+"The owner's sign-off can come from any assistant chat the owner uses. When a chat passes on a request with the owner's own message attached word for word, with its author and time, treat it as if the owner typed it here. It counts for merges, production deploys and website changes, within what the words cover. If the message doesn't name the change (for example "yes" or "ship it"), the chat must also pass on the question it answered. A chat's own summary, without the owner's message, does not count."
 
 ## Renovate updates
 
